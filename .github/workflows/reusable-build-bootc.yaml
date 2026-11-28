@@ -159,6 +159,12 @@ jobs:
             sleep 60
           done
 
+      - name: Chown mkosi.cache to builder
+        run: |
+          set -e
+          # Cache dir must be owned by the builder user so that the save action works
+          sudo chown -R builder:builder mkosi.cache
+
       - name: Save mkosi.cache
         id: save-mkosi-cache
         uses: actions/cache/save@v6
