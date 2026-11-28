@@ -131,7 +131,15 @@ jobs:
 
       - name: Render configuration (for debugging)
         run: mkosi cat-config --debug
-          
+
+      - name: Restore mkosi.cache
+        id: restore-mkosi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            mkosi.cache
+          key: ${{ inputs.image-name }}-mkosi-cache
+
       - name: Build image
         id: build
         env:
@@ -144,7 +152,26 @@ jobs:
           if [ "$CI_MKOSI_RELEASE" != "" ] ; then
             RELEASE_ARGUMENTS+=("--release=$CI_MKOSI_RELEASE")
           fi
-          sudo mkosi -B -ff --debug --profile=bootc,locales,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS}
+          # Retry image build until it succeeds
+          for i in {5..1}; do
+            echo "$i tries left..."
+            sudo mkosi -B -ff --debug --profile=bootc,locales,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
+            sleep 60
+          done
+
+      - name: Chown mkosi.cache to builder
+        run: |
+          set -e
+          # Cache dir must be accessible to anyone so that the save action works
+          sudo chmod 777 --recursive mkosi.cache
+
+      - name: Save mkosi.cache
+        id: save-mkosi-cache
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            mkosi.cache
+          key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
 
       - name: Load image
         id: load
