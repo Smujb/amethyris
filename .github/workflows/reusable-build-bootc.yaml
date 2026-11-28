@@ -138,6 +138,7 @@ jobs:
         with:
           path: |
             mkosi.cache
+            mkosi.tools
           key: ${{ inputs.image-name }}-mkosi-cache
 
       - name: Build image
@@ -171,6 +172,7 @@ jobs:
         with:
           path: |
             mkosi.cache
+            mkosi.tools
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
 
       - name: Load image
