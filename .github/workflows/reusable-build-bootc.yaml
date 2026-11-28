@@ -157,7 +157,7 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            sudo mkosi -B -ff --debug --profile=bootc,locales,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
+            sudo mkosi -B -ff --debug --profile=bootc,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
             sleep 60
           done
 

@@ -6,4 +6,6 @@ mkdir -p "$CONFEXT"
 cp --archive --no-target-directory --update=none "$BUILDROOT/etc" "$CONFEXT/etc"
 
 # Remove machine-id to ensure the firstboot services run correctly
-rm $CONFEXT/etc/machine-id
+rm -f $CONFEXT/etc/machine-id
+rm -f $CONFEXT/etc/vconsole.conf $BUILDROOT/usr/share/factory/etc/vconsole.conf
+rm -f $CONFEXT/etc/locale.conf $BUILDROOT/usr/share/factory/etc/locale.conf
