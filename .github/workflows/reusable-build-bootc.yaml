@@ -132,13 +132,14 @@ jobs:
       - name: Render configuration (for debugging)
         run: mkosi cat-config --debug
 
+      # We store the following: mkosi.cache for incremental cache, and /var/cache/mkosi for (rootful) package cache
       - name: Restore mkosi.cache
         id: restore-mkosi-cache
         uses: actions/cache/restore@v6
         with:
           path: |
             mkosi.cache
-            ~/.cache/mkosi
+            /var/cache/mkosi
           key: ${{ inputs.image-name }}-mkosi-cache
 
       - name: Build image
@@ -160,11 +161,12 @@ jobs:
             sleep 60
           done
 
-      - name: Chown mkosi.cache to builder
+      - name: Chmod cache for saving
         run: |
           set -e
           # Cache dir must be accessible to anyone so that the save action works
           sudo chmod 777 --recursive mkosi.cache
+          sudo chmod 777 --recursive /var/cache/mkosi
 
       - name: Save mkosi.cache
         id: save-mkosi-cache
@@ -172,7 +174,7 @@ jobs:
         with:
           path: |
             mkosi.cache
-            ~/.cache/mkosi
+            /var/cache/mkosi
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
 
       - name: Load image
