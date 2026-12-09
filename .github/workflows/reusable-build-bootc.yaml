@@ -166,7 +166,7 @@ jobs:
           set -e
           # Cache dir must be accessible to anyone so that the save action works
           sudo chmod 777 --recursive mkosi.cache
-          sudo chmod 777 --recursive /var/cache/mkosi
+          sudo chmod 777 --recursive ~/.cache/mkosi
 
       - name: Save mkosi.cache
         id: save-mkosi-cache
