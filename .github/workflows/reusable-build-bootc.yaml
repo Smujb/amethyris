@@ -139,7 +139,7 @@ jobs:
         with:
           path: |
             mkosi.cache
-            /var/cache/mkosi
+            ~/.cache/mkosi
           key: ${{ inputs.image-name }}-mkosi-cache
 
       - name: Build image
@@ -157,7 +157,7 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            sudo mkosi -B -ff --debug --profile=bootc,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
+            mkosi -B -f --debug --profile=bootc,${CI_MKOSI_PROFILES} ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
             sleep 60
           done
 
@@ -174,7 +174,7 @@ jobs:
         with:
           path: |
             mkosi.cache
-            /var/cache/mkosi
+            ~/.cache/mkosi
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
 
       - name: Load image
