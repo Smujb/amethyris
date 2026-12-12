@@ -31,7 +31,7 @@ _check-root:
 [group('sysupdate')]
 build-sysupdate *args:
     #!/usr/bin/env bash
-    mkosi build -ff sysupdate --profile=sysupdate,hardening {{ args }}
+    mkosi build -B -f sysupdate --profile=sysupdate,hardening {{ args }}
 
 # Checksum and sign the build artifacts then push them
 [group('sysupdate-ci')]
@@ -84,13 +84,14 @@ push-artifacts-sysupdate $signing_key="":
 merge-shasums $location:
     #!/usr/bin/env python
     with open("{{ location }}/{{ remote }}/SHA256SUMS", "r") as remote, open("{{ location }}/{{ build }}/SHA256SUMS", "r") as build, open("{{ location }}/{{ final }}/SHA256SUMS", "w+") as final:
-        # Add the new sums to the file and trim to 10 entries
-        sums_list = remote.read().split("\n\n")
-        sums_list.append(build.read())
-        sums_list = sums_list[-10:]
+        # Parse each line as a list entry while removing empty lines
+        build_files = list(filter(None, build.readlines()))
+        remote_files = list(filter(None, remote.readlines()))
+        artifacts_per_image = len(build_files)
 
-        # Separate each element with two newlines, but strip trailing and leading newlines
-        final_sums_string = "\n\n".join(sums_list).strip("\n")
+        # Add and then trim
+        final_sums_list = build_files + remote_files
+        final_sums_string = "".join(final_sums_list[:10*artifacts_per_image])
         final.write(final_sums_string)
 
 [private]
