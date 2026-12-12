@@ -1,10 +1,19 @@
+# General variables
 image_name := env("BUILD_IMAGE_NAME", "amethyris")
-image := env("IMAGE_FULL", "amethyris:latest")
-image_tag := env("BUILD_IMAGE_TAG", "latest")
-base_dir := env("BUILD_BASE_DIR", ".")
-filesystem := env("BUILD_FILESYSTEM", "ext4")
 just := just_executable()
 profiles := env("BUILD_PROFILES", "")
+base_dir := env("BUILD_BASE_DIR", ".")
+image_registry := "ghcr.io/smujb/amethyris"
+
+# Bootc variables
+image := env("IMAGE_FULL", "amethyris:latest")
+image_tag := env("BUILD_IMAGE_TAG", "latest")
+filesystem := env("BUILD_FILESYSTEM", "ext4")
+
+# Sysupdate variables
+remote := "remote"
+build := "build"
+final := "final"
 
 [private]
 default:
@@ -20,14 +29,74 @@ _check-root:
 
 # Build .raw files for systemd-sysupdate
 [group('sysupdate')]
-build-sysupdate $profiles=profiles:
+build-sysupdate *args:
     #!/usr/bin/env bash
+    mkosi build -ff sysupdate --profile=sysupdate,hardening {{ args }}
+
+# Checksum and sign the build artifacts then push them
+[group('sysupdate-ci')]
+push-artifacts-sysupdate $signing_key="":
+    #!/usr/bin/env bash
+    cd "{{ base_dir }}/mkosi.output"
+
+    # Do all our work in /tmp
+    SHASUMS_FILE_DIR="$(mktemp -d)"
+    trap 'rm -rf $SHASUMS_FILE_DIR' EXIT
+    mkdir -p "${SHASUMS_FILE_DIR}/{{ remote }}" "${SHASUMS_FILE_DIR}/{{ build }}" "${SHASUMS_FILE_DIR}/{{ final }}"
     
-    for profile in {{profiles}}; do
-        args="$args --profile $profile"
+    # Generate sha sums for each file (uki, usr, usr verity, usr verity sig) in build/SHA256SUMS
+    ARTIFACTS=$(find "." -iname "{{ image_name }}*usr*.raw*" -o -iname "{{ image_name }}*.efi")
+    sha256sum --binary $(basename -a ${ARTIFACTS}) > "${SHASUMS_FILE_DIR}/{{ build }}/SHA256SUMS"
+
+    # Ignore the non-existence of the registry if FIRST_PUSH is set in the environment
+    pushd ${SHASUMS_FILE_DIR}/{{ remote }}
+    touch SHA256SUMS
+    if [[ -z $FIRST_PUSH ]]; then
+        oras pull "{{ image_registry }}/sha256sums:latest" || exit 1
+    fi
+    popd
+    
+    # Merge the shasums from the remote and the build we just did
+    {{ just }} merge-shasums "$SHASUMS_FILE_DIR"
+
+    # Sign the SHA256SUMS file - use a specific key if provided, otherwise use the default
+    if [[ -z "{{signing_key}}" ]]; then
+        gpg --output "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS.gpg" --detach-sign "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS"
+    else
+        gpg --output "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS.gpg" --local-user {{signing_key}} --detach-sign "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS"
+    fi
+
+    # Push each artifact to the correct descriptor (e.g. usr, usr-verity, usr-verity-sig)
+    echo "${ARTIFACTS}" | while IFS= read -r ARTIFACT ; do
+        ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor ${ARTIFACT} || exit 1)
+        oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
     done
 
-    mkosi build -B -ff sysupdate --profile=sysupdate ${args}
+    # Push the sha sums file after so if the previous step fails it simply doesn't get listed
+    pushd ${SHASUMS_FILE_DIR}/{{ final }}
+    oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
+    oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
+    popd
+
+[private]
+merge-shasums $location:
+    #!/usr/bin/env python
+    with open("{{ location }}/{{ remote }}/SHA256SUMS", "r") as remote, open("{{ location }}/{{ build }}/SHA256SUMS", "r") as build, open("{{ location }}/{{ final }}/SHA256SUMS", "w+") as final:
+        # Add the new sums to the file and trim to 10 entries
+        sums_list = remote.read().split("\n\n")
+        sums_list.append(build.read())
+        sums_list = sums_list[-10:]
+
+        final_sums_string = "\n\n".join(sums_list)
+        final.write(final_sums_string)
+
+[private]
+find-artifact-descriptor $artifact:
+    #!/usr/bin/env python
+    artifact_parts = "{{ artifact }}".split(".")
+    artifact_descriptor = list(filter(lambda component: component.startswith("efi") or component.startswith("usr"), artifact_parts))[0]
+    if artifact_descriptor == "efi": artifact_descriptor = "uki"
+    print(artifact_descriptor)
 
 [group('sysupdate')]
 _find-raw-sysupdate:
