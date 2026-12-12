@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+[Transfer]
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=http://localhost:9676/
+MatchPattern=%M_@v_%a.usr-%a-verity.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=%M_@v_verity
+MatchPartitionType=usr-verity
+PartitionFlags=0
+ReadOnly=1

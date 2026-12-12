@@ -77,6 +77,7 @@ push-artifacts-sysupdate $signing_key="":
     pushd ${SHASUMS_FILE_DIR}/{{ final }}
     oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
     oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
+    oras push "{{ image_registry }}/sha256sums-sha256-asc:latest" SHA256SUMS.gpg || exit 1
     popd
 
 [private]
