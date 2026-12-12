@@ -70,14 +70,14 @@ push-artifacts-sysupdate $signing_key="":
     echo "${ARTIFACTS}" | while IFS= read -r ARTIFACT ; do
         ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor-tag ${ARTIFACT} || exit 1)
         echo ${ARTIFACT_DESCRIPTOR}
-        # oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
+        oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
     done
 
     # Push the sha sums file after so if the previous step fails it simply doesn't get listed
-    # pushd ${SHASUMS_FILE_DIR}/{{ final }}
-    # oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
-    # oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
-    # popd
+    pushd ${SHASUMS_FILE_DIR}/{{ final }}
+    oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
+    oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
+    popd
 
 [private]
 merge-shasums $location:
