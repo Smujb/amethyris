@@ -68,15 +68,16 @@ push-artifacts-sysupdate $signing_key="":
 
     # Push each artifact to the correct descriptor (e.g. usr, usr-verity, usr-verity-sig)
     echo "${ARTIFACTS}" | while IFS= read -r ARTIFACT ; do
-        ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor ${ARTIFACT} || exit 1)
-        oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
+        ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor-tag ${ARTIFACT} || exit 1)
+        echo ${ARTIFACT_DESCRIPTOR}
+        # oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
     done
 
     # Push the sha sums file after so if the previous step fails it simply doesn't get listed
-    pushd ${SHASUMS_FILE_DIR}/{{ final }}
-    oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
-    oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
-    popd
+    # pushd ${SHASUMS_FILE_DIR}/{{ final }}
+    # oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
+    # oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
+    # popd
 
 [private]
 merge-shasums $location:
@@ -91,12 +92,39 @@ merge-shasums $location:
         final.write(final_sums_string)
 
 [private]
-find-artifact-descriptor $artifact:
+find-artifact-descriptor-tag $artifact:
     #!/usr/bin/env python
-    artifact_parts = "{{ artifact }}".split(".")
-    artifact_descriptor = list(filter(lambda component: component.startswith("efi") or component.startswith("usr"), artifact_parts))[0]
+    # Split the artifact filename by both dots and underscores to identify specific components
+    # NOTE: this hard assumes `Output=%i_%v_%a` for mkosi
+    artifact_parts_dot = "{{ artifact }}".split(".")
+    artifact_parts_underscore = "{{ artifact }}".split("_")
+
+    # Architecture - after the second underscore until the next "."
+    arch = artifact_parts_underscore[2].split(".")[0]
+
+    # Version - after the first underscore
+    version = artifact_parts_underscore[1]
+
+    # Digest - before the dot before the file extension (raw)
+    # Logic should also work for .raw.zst and such
+    digest = None
+    try:
+        raw_index = artifact_parts_dot.index("raw")
+        digest = artifact_parts_dot[raw_index-1]
+    except ValueError:
+        # Not a raw disk image, do nothing
+        pass
+
+    # The type of artifact
+    artifact_descriptor = list(filter(lambda component: component.startswith("efi") or component.startswith("usr"), artifact_parts_dot))[0]
+    artifact_descriptor = artifact_descriptor.replace(f"-{arch}","")
     if artifact_descriptor == "efi": artifact_descriptor = "uki"
-    print(artifact_descriptor)
+
+    # Add digest on the end if applicable
+    artifact_tag = f"{version}_{arch}"
+    if digest is not None:
+        artifact_tag += f"_{digest}"
+    print(f"{artifact_descriptor}:{artifact_tag}")
 
 [group('sysupdate')]
 _find-raw-sysupdate:
