@@ -157,7 +157,7 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            mkosi -B -f --debug --profile=bootc,${CI_MKOSI_PROFILES} --tools-tree-distribution=debian --tools-tree-release=testing ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
+            mkosi -B -f --debug --profile=bootc,${CI_MKOSI_PROFILES} --tools-tree-distribution=debian --tools-tree-release=unstable ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
             sleep 60
           done
 
