@@ -23,7 +23,6 @@ gpg --import ../keys/*.asc
 # Prepare PKGBUILDs for offline builds, apply patches.
 cp -R ../thirdparty/* ./
 pushd obs-vkcapture
-git apply ../../patches/obs-vkcapture/*.patch
 env EUID=123 PATH=$(realpath .):$PATH makepkg -o
 popd
 
