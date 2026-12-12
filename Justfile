@@ -89,7 +89,8 @@ merge-shasums $location:
         sums_list.append(build.read())
         sums_list = sums_list[-10:]
 
-        final_sums_string = "\n\n".join(sums_list)
+        # Separate each element with two newlines, but strip trailing and leading newlines
+        final_sums_string = "\n\n".join(sums_list).strip("\n")
         final.write(final_sums_string)
 
 [private]
