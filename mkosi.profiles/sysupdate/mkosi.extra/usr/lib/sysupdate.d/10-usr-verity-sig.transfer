@@ -6,7 +6,7 @@ ProtectVersion=%A
 [Source]
 Type=url-file
 Path=http://localhost:9676/
-MatchPattern=%M_@v_%a.usr-%a-verity-sig.@u.raw.zst
+MatchPattern=%M_@v_%a.usr-%a-verity-sig.@u.raw
 
 [Target]
 Type=partition
