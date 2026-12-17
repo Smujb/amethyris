@@ -94,7 +94,7 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            just build-sysupdate --tools-tree-distribution=debian --tools-tree-release=unstable  && break
+            just build-sysupdate --profile=ci && break
             sleep 60
           done
 
