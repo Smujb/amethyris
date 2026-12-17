@@ -35,10 +35,10 @@ jobs:
         with:
           submodules: true
 
-      - name: Install just and oras
+      - name: Install just
         shell: bash
         run: |
-          sudo apt install -y --no-install-recommends just oras
+          sudo apt install -y --no-install-recommends just
 
       - name: Install mkosi
         uses: systemd/mkosi@c4c3d793d0f6f0a2f26895de5ed9382396f36bb5
@@ -115,6 +115,16 @@ jobs:
             ~/.cache/mkosi
             mkosi.version
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
+
+      - name: Install ORAS
+        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+
+      - name: Login to GitHub Container Registry
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: |
+          oras login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin <<< "${GITHUB_TOKEN}"
 
       - name: Push artifacts to ghcr
         env:
