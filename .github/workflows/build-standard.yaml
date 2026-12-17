@@ -1,4 +1,4 @@
-name: Build Amethyris (base)
+name: Build Amethyris (bootc)
 
 permissions:
   contents: read

@@ -1,4 +1,4 @@
-name: Build Squisher
+name: Build Amethyris (sysupdate)
 
 permissions:
   contents: write
