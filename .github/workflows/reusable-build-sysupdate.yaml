@@ -91,8 +91,13 @@ jobs:
         id: build
         run: |
           set -e
-          # Run the build
-          just build-sysupdate --tools-tree-distribution=debian --tools-tree-release=unstable
+          # Retry image build until it succeeds
+          for i in {5..1}; do
+            echo "$i tries left..."
+            just build-sysupdate --tools-tree-distribution=debian --tools-tree-release=unstable  && break
+            sleep 60
+          done
+
 
       - name: Chmod cache for saving
         run: |
