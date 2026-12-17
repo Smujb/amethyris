@@ -35,10 +35,10 @@ jobs:
         with:
           submodules: true
 
-      - name: Install just
+      - name: Install just and oras
         shell: bash
         run: |
-          sudo apt install -y --no-install-recommends just
+          sudo apt install -y --no-install-recommends just oras
 
       - name: Install mkosi
         uses: systemd/mkosi@c4c3d793d0f6f0a2f26895de5ed9382396f36bb5
