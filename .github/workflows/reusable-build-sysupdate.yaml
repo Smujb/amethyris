@@ -1,0 +1,121 @@
+---
+name: Build Image
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: "Publish this image"
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      SHA256SUM_PGP_KEY:
+        description: "The private key used to sign the image hashes"
+        required: true
+
+jobs:
+  build:
+    name: Build sysupdate artifacts with mkosi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    timeout-minutes: 60
+    steps:
+      - name: Free disk space
+        uses: hastd/free-disk-space@68572aeaadb7f76bd408246328e95926323402b5 # v0.1.2
+        with:
+          exclude: |
+            /opt/hostedtoolcache/Python
+          skip-if-available: "64G"
+
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          submodules: true
+
+      - name: Install just
+        shell: bash
+        run: |
+          sudo apt install -y --no-install-recommends just
+
+      - name: Install mkosi
+        uses: systemd/mkosi@2fa9a248a2fecebb0dd64a34c0fecdc5ca8335b9
+
+      - name: Render configuration (for debugging)
+        run: mkosi cat-config --debug
+
+      # We store the following: mkosi.cache for incremental cache, ~/.cache/mkosi for (rootless) package cache and mkosi.version for our versioning scheme
+      - name: Restore mkosi.cache
+        id: restore-mkosi-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            mkosi.cache
+            ~/.cache/mkosi
+            mkosi.version
+          key: ${{ inputs.image-name }}-mkosi-cache-sysupdate
+
+      - name: Freeze version
+        id: freezeversion
+        run: |
+          # Calculate the version and then lock it for the build
+          VERSION=$(./mkosi.bump)
+          echo ${VERSION} > mkosi.version
+
+          # Add it as a step output as well
+          echo "image_version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate a random key (PRs/branches)
+        id: keygen
+        if: ${{ !inputs.publish }}
+        run: |
+          # Generate a random key. Echo stderr to /dev/null so that the key is not printed out
+          mkosi genkey 2>/dev/null
+
+      - name: Fetch key from secrets (main)
+        id: keyfetch
+        if: inputs.publish
+        env:
+          SIGNING_KEY: ${{ secrets.USR_SIGNING_KEY }}
+          SIGNING_CRT: ${{ secrets.USR_SIGNING_CRT }}
+        run: |
+          # Fetch keys from Github secrets
+          echo -n "$SIGNING_KEY" > mkosi.key
+          echo -n "$SIGNING_CRT" > mkosi.crt
+          # Make sure the key has strict permissions
+          chmod 0600 mkosi.key
+
+      - name: Build the image itself
+        id: build
+        run: |
+          set -e
+          # Run the build
+          just build-sysupdate
+
+      - name: Chmod cache for saving
+        run: |
+          set -e
+          # Cache dir must be accessible to anyone so that the save action works
+          sudo chmod 777 --recursive mkosi.cache
+          sudo chmod 777 --recursive ~/.cache/mkosi
+
+      - name: Save mkosi.cache
+        id: save-mkosi-cache
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            mkosi.cache
+            ~/.cache/mkosi
+            mkosi.version
+          key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
+
+      - name: Push artifacts to ghcr
+        env:
+          SIGNING_KEY_ID: "1944DDA60DCC06A175E99C4E77E0023A13272A73"
+          SIGNING_KEY: ${{ secrets.SHA256SUM_PGP_KEY }}
+        run: |
+          echo -n "${SIGNING_KEY}" | gpg --import
+          just push-artifacts-sysupdate ${SIGNING_KEY_ID}
+  
