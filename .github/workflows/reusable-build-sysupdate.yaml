@@ -92,7 +92,7 @@ jobs:
         run: |
           set -e
           # Run the build
-          just build-sysupdate
+          just build-sysupdate --tools-tree-distribution=debian --tools-tree-release=unstable
 
       - name: Chmod cache for saving
         run: |
