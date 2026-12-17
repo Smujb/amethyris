@@ -3,6 +3,10 @@ name: Build Image
 on:
   workflow_call:
     inputs:
+      image-name:
+        description: "The name of the image to build"
+        required: true
+        type: string
       publish:
         description: "Publish this image"
         required: false
