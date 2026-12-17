@@ -1,10 +1,19 @@
+# General variables
 image_name := env("BUILD_IMAGE_NAME", "amethyris")
-image := env("IMAGE_FULL", "amethyris:latest")
-image_tag := env("BUILD_IMAGE_TAG", "latest")
-base_dir := env("BUILD_BASE_DIR", ".")
-filesystem := env("BUILD_FILESYSTEM", "ext4")
 just := just_executable()
 profiles := env("BUILD_PROFILES", "")
+base_dir := env("BUILD_BASE_DIR", ".")
+image_registry := "ghcr.io/smujb/amethyris"
+
+# Bootc variables
+image := env("IMAGE_FULL", "amethyris:latest")
+image_tag := env("BUILD_IMAGE_TAG", "latest")
+filesystem := env("BUILD_FILESYSTEM", "ext4")
+
+# Sysupdate variables
+remote := "remote"
+build := "build"
+final := "final"
 
 [private]
 default:
@@ -20,14 +29,105 @@ _check-root:
 
 # Build .raw files for systemd-sysupdate
 [group('sysupdate')]
-build-sysupdate $profiles=profiles:
+build-sysupdate *args:
     #!/usr/bin/env bash
+    mkosi build -B -f sysupdate --profile=sysupdate,hardening {{ args }}
+
+# Checksum and sign the build artifacts then push them
+[group('sysupdate-ci')]
+push-artifacts-sysupdate $signing_key="":
+    #!/usr/bin/env bash
+    cd "{{ base_dir }}/mkosi.output"
+
+    # Do all our work in /tmp
+    SHASUMS_FILE_DIR="$(mktemp -d)"
+    trap 'rm -rf $SHASUMS_FILE_DIR' EXIT
+    mkdir -p "${SHASUMS_FILE_DIR}/{{ remote }}" "${SHASUMS_FILE_DIR}/{{ build }}" "${SHASUMS_FILE_DIR}/{{ final }}"
     
-    for profile in {{profiles}}; do
-        args="$args --profile $profile"
+    # Generate sha sums for each file (uki, usr, usr verity, usr verity sig) in build/SHA256SUMS
+    ARTIFACTS=$(find "." -iname "{{ image_name }}*usr*.raw*" -o -iname "{{ image_name }}*.efi")
+    sha256sum --binary $(basename -a ${ARTIFACTS}) > "${SHASUMS_FILE_DIR}/{{ build }}/SHA256SUMS"
+
+    # Ignore the non-existence of the registry if FIRST_PUSH is set in the environment
+    pushd ${SHASUMS_FILE_DIR}/{{ remote }}
+    touch SHA256SUMS
+    if [[ -z $FIRST_PUSH ]]; then
+        oras pull "{{ image_registry }}/sha256sums:latest" || exit 1
+    fi
+    popd
+    
+    # Merge the shasums from the remote and the build we just did
+    {{ just }} merge-shasums "$SHASUMS_FILE_DIR"
+
+    # Sign the SHA256SUMS file - use a specific key if provided, otherwise use the default
+    if [[ -z "{{signing_key}}" ]]; then
+        gpg --output "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS.gpg" --detach-sign "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS"
+    else
+        gpg --output "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS.gpg" --local-user {{signing_key}} --detach-sign "${SHASUMS_FILE_DIR}/{{ final }}/SHA256SUMS"
+    fi
+
+    # Push each artifact to the correct descriptor (e.g. usr, usr-verity, usr-verity-sig)
+    echo "${ARTIFACTS}" | while IFS= read -r ARTIFACT ; do
+        ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor-tag ${ARTIFACT} || exit 1)
+        echo "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}"
+        oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
     done
 
-    mkosi build -B -ff sysupdate --profile=sysupdate ${args}
+    # Push the sha sums file after so if the previous step fails it simply doesn't get listed
+    pushd ${SHASUMS_FILE_DIR}/{{ final }}
+    oras push "{{ image_registry }}/sha256sums:latest" SHA256SUMS || exit 1
+    oras push "{{ image_registry }}/sha256sums-gpg:latest" SHA256SUMS.gpg || exit 1
+    oras push "{{ image_registry }}/sha256sums-sha256-asc:latest" SHA256SUMS.gpg || exit 1
+    popd
+
+[private]
+merge-shasums $location:
+    #!/usr/bin/env python
+    with open("{{ location }}/{{ remote }}/SHA256SUMS", "r") as remote, open("{{ location }}/{{ build }}/SHA256SUMS", "r") as build, open("{{ location }}/{{ final }}/SHA256SUMS", "w+") as final:
+        # Parse each line as a list entry while removing empty lines
+        build_files = list(filter(None, build.readlines()))
+        remote_files = list(filter(None, remote.readlines()))
+        artifacts_per_image = len(build_files)
+
+        # Add and then trim
+        final_sums_list = build_files + remote_files
+        final_sums_string = "".join(final_sums_list[:10*artifacts_per_image])
+        final.write(final_sums_string)
+
+[private]
+find-artifact-descriptor-tag $artifact:
+    #!/usr/bin/env python
+    # Split the artifact filename by both dots and underscores to identify specific components
+    # NOTE: this hard assumes `Output=%i_%v_%a` for mkosi
+    artifact_parts_dot = "{{ artifact }}".split(".")
+    artifact_parts_underscore = "{{ artifact }}".split("_")
+
+    # Architecture - after the second underscore until the next "."
+    arch = artifact_parts_underscore[2].split(".")[0]
+
+    # Version - after the first underscore
+    version = artifact_parts_underscore[1]
+
+    # Digest - before the dot before the file extension (raw)
+    # Logic should also work for .raw.zst and such
+    digest = None
+    try:
+        raw_index = artifact_parts_dot.index("raw")
+        digest = artifact_parts_dot[raw_index-1]
+    except ValueError:
+        # Not a raw disk image, do nothing
+        pass
+
+    # The type of artifact
+    artifact_descriptor = list(filter(lambda component: component.startswith("efi") or component.startswith("usr"), artifact_parts_dot))[0]
+    artifact_descriptor = artifact_descriptor.replace(f"-{arch}","")
+    if artifact_descriptor == "efi": artifact_descriptor = "uki"
+
+    # Add digest on the end if applicable
+    artifact_tag = f"{version}_{arch}"
+    if digest is not None:
+        artifact_tag += f"_{digest}"
+    print(f"{artifact_descriptor}:{artifact_tag}")
 
 [group('sysupdate')]
 _find-raw-sysupdate:
