@@ -6,7 +6,7 @@ ProtectVersion=%A
 [Source]
 Type=url-file
 Path=http://localhost:9676/
-MatchPattern=%M_@v_%a
+MatchPattern=%M_@v_%a.efi
 
 [Target]
 Type=regular-file
