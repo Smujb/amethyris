@@ -69,7 +69,7 @@ push-artifacts-sysupdate $signing_key="":
     # Push each artifact to the correct descriptor (e.g. usr, usr-verity, usr-verity-sig)
     echo "${ARTIFACTS}" | while IFS= read -r ARTIFACT ; do
         ARTIFACT_DESCRIPTOR=$({{ just }} find-artifact-descriptor-tag ${ARTIFACT} || exit 1)
-        echo ${ARTIFACT_DESCRIPTOR}
+        echo "{{ image_registry }}${ARTIFACT_DESCRIPTOR}"
         oras push "{{ image_registry }}/${ARTIFACT_DESCRIPTOR}" ${ARTIFACT} || exit 1
     done
 
