@@ -41,7 +41,7 @@ jobs:
           sudo apt install -y --no-install-recommends just
 
       - name: Install mkosi
-        uses: systemd/mkosi@2fa9a248a2fecebb0dd64a34c0fecdc5ca8335b9
+        uses: systemd/mkosi@c4c3d793d0f6f0a2f26895de5ed9382396f36bb5
 
       - name: Render configuration (for debugging)
         run: mkosi cat-config --debug
