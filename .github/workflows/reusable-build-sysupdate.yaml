@@ -44,6 +44,9 @@ jobs:
         run: |
           sudo apt install -y --no-install-recommends just
 
+      - name: Install ORAS
+        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
+
       - name: Install mkosi
         uses: systemd/mkosi@c4c3d793d0f6f0a2f26895de5ed9382396f36bb5
 
@@ -113,9 +116,6 @@ jobs:
             mkosi.cache
             ~/.cache/mkosi
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
-
-      - name: Install ORAS
-        uses: oras-project/setup-oras@ac735097e22fe643015b0d19645f7c9a69942128 # v2.0.4
 
       - name: Login to GitHub Container Registry
         if: inputs.publish
