@@ -129,6 +129,41 @@ find-artifact-descriptor-tag $artifact:
         artifact_tag += f"_{digest}"
     print(f"{artifact_descriptor}:{artifact_tag}")
 
+[group('sysupdate-ci')]
+find-latest-version:
+    #!/usr/bin/env bash
+    
+    # Do all our work in /tmp
+    SHASUMS_FILE_DIR="$(mktemp -d)"
+    trap 'rm -rf $SHASUMS_FILE_DIR' EXIT
+
+    # We must redirect these outputs to /dev/null so only the version reaches stdout
+    pushd $SHASUMS_FILE_DIR >/dev/null
+    oras pull "{{ image_registry }}/sha256sums:latest" >/dev/null || exit 1
+    popd >/dev/null
+
+    {{ just }} find-latest-version-from-file "${SHASUMS_FILE_DIR}/SHA256SUMS"
+
+
+[private]
+find-latest-version-from-file $shasums_file:
+    #!/usr/bin/env python
+    with open("{{ shasums_file }}") as shasums:
+        sums_per_file = shasums.readlines()
+        highest_version = "0"
+        for sum_per_file in sums_per_file:
+            # Extract the version from the filename and find the highest one
+            sum_per_file_parts = sum_per_file.split(" ")
+            if len(sum_per_file_parts) > 1:
+                filename = sum_per_file_parts[1]
+                filename_parts = filename.split("_")
+                if len(filename_parts) > 1:
+                    version = filename_parts[1]
+                    if version > highest_version:
+                        highest_version = version
+
+        print(highest_version)
+
 [group('sysupdate')]
 _find-raw-sysupdate:
     find "{{ base_dir }}/mkosi.output" -maxdepth 1 -iname "{{ image_name }}*x86-64.raw" | sort -nr | head -n1

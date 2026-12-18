@@ -58,18 +58,13 @@ jobs:
           path: |
             mkosi.cache
             ~/.cache/mkosi
-            mkosi.version
           key: ${{ inputs.image-name }}-mkosi-cache-sysupdate
 
       - name: Freeze version
         id: freezeversion
         run: |
-          # Calculate the version and then lock it for the build
-          VERSION=$(./mkosi.bump)
-          echo ${VERSION} > mkosi.version
-
-          # Add it as a step output as well
-          echo "image_version=${VERSION}" >> "$GITHUB_OUTPUT"
+          # Calculate the latest version. Will be increased by mkosi.bump
+          echo $(just find-latest-version) > mkosi.version
 
       - name: Generate a random key (PRs/branches)
         id: keygen
@@ -117,7 +112,6 @@ jobs:
           path: |
             mkosi.cache
             ~/.cache/mkosi
-            mkosi.version
           key: ${{ steps.restore-mkosi-cache.outputs.cache-primary-key }}
 
       - name: Install ORAS
