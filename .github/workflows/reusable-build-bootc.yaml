@@ -157,9 +157,10 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            mkosi -B -f --debug --profile=bootc,ci ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && break
+            mkosi -B -f --debug --profile=bootc,ci ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS} && exit 0
             sleep 60
           done
+          exit 1
 
       - name: Chmod cache for saving
         run: |
