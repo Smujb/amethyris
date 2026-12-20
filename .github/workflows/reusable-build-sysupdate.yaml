@@ -97,8 +97,10 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            just build-sysupdate --profile=ci && break
+            just build-sysupdate --profile=ci
             exitCode=$?
+            # Exit if successful, otherwise keep looping
+            $exitCode && break
             sleep 60
           done
           exit $exitCode
