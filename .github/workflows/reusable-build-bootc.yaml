@@ -161,7 +161,7 @@ jobs:
             mkosi -B -f --debug --profile=bootc,ci ${PROFILE_ARGUMENTS} ${RELEASE_ARGUMENTS}
             exitCode=$?
             # Break if successful, otherwise keep looping
-            $exitCode && break
+            [[ $exitCode ]] && break
             sleep 60
           done
           exit $exitCode

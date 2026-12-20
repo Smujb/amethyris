@@ -100,7 +100,7 @@ jobs:
             just build-sysupdate --profile=ci
             exitCode=$?
             # Exit if successful, otherwise keep looping
-            $exitCode && break
+            [[ $exitCode ]] && break
             sleep 60
           done
           exit $exitCode
