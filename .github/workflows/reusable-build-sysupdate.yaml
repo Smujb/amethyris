@@ -92,7 +92,6 @@ jobs:
       - name: Build the image itself
         id: build
         run: |
-          set -e
           exitCode=1
           # Retry image build until it succeeds
           for i in {5..1}; do
