@@ -96,10 +96,13 @@ jobs:
           # Retry image build until it succeeds
           for i in {5..1}; do
             echo "$i tries left..."
-            just build-sysupdate --profile=ci
-            exitCode=$?
-            # Exit if successful, otherwise keep looping
-            [[ $exitCode -eq 0 ]] && break
+            # Some janky bullshit to avoid early exits when the build fails
+            # If the loop is broken out of, exitCode will be 0 as that is what it is before the break statement
+            # If the loop is not broken out of (i.e. all 5 retries play out) then exitCode will be 1 as that is what it is after the break statement
+            # No, using $? doesn't work, since the step will contain a non-zero exit code and fail
+            exitCode=0
+            just build-sysupdate --profile=ci && break
+            exitCode=1
             sleep 60
           done
           exit $exitCode
