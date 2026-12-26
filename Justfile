@@ -31,7 +31,7 @@ _check-root:
 [group('sysupdate')]
 build-sysupdate *args:
     #!/usr/bin/env bash
-    mkosi build -B -f sysupdate --profile=sysupdate,hardening {{ args }}
+    mkosi build -B -ff sysupdate --profile=sysupdate,hardening {{ args }}
 
 # Checksum and sign the build artifacts then push them
 [group('sysupdate-ci')]
@@ -199,7 +199,7 @@ build-bootc $profiles=profiles:
         args="$args --profile $profile"
     done
 
-    mkosi -B --debug --profile=bootc ${args}
+    mkosi -B -ff --debug --profile=bootc ${args}
 
 # Lint the bootc image
 [group('bootc')]
